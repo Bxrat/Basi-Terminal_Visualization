@@ -1,0 +1,18 @@
+# build output
+build/
+*.o
+*.d
+
+# python
+.venv/
+__pycache__/
+*.pyc
+
+# not published: notes / logs, test media and outputs
+docs/
+test_datas/
+test_results/
+
+# course documents (personal information) and office lock files
+*.pdf
+.~lock.*
