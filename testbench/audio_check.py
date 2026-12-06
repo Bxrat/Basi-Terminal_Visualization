@@ -14,6 +14,8 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import testbench.ptyterm as pt  # noqa: E402
 
 VIDEO = "test_datas/a.mp4"
+AUDIO_COLS = 140                # the sound label sits right of the status bar: at 120
+                                # columns the "raw+fill" label leaves no room for it
 IMAGE = "test_datas/classical.jpg"
 QUIET = {"SDL_AUDIODRIVER": "dummy"}
 TOLERANCE = 0.25        # seconds between expected and actual -ss
@@ -56,7 +58,7 @@ def make_loop_video(folder):
 
 def local_playback(binary):
     print("local session: start, pause, resume, mute")
-    s = pt.Session(["--stats", VIDEO], binary=binary, env=QUIET)
+    s = pt.Session(cols=AUDIO_COLS, args=["--stats", VIDEO], binary=binary, env=QUIET)
     results = []
     s.pump(1.5)
     found = mine(s)
@@ -90,7 +92,7 @@ def local_playback(binary):
 
 def loop_restart(binary, video):
     print(f"loop: a {LOOP_SECONDS} s video restarts its sound at the start")
-    s = pt.Session([video], binary=binary, env=QUIET)
+    s = pt.Session(cols=AUDIO_COLS, args=[video], binary=binary, env=QUIET)
     s.pump(1.0)
     first = mine(s)
     s.pump(LOOP_SECONDS + 0.2)
@@ -104,7 +106,7 @@ def loop_restart(binary, video):
 
 def ssh_session(binary):
     print("ssh session: no sound at all")
-    s = pt.Session(["--stats", VIDEO], binary=binary,
+    s = pt.Session(cols=AUDIO_COLS, args=["--stats", VIDEO], binary=binary,
                    env=dict(QUIET, SSH_CONNECTION="10.0.0.2 50000 10.0.0.1 22"))
     s.pump(1.5)
     results = [report("no player", not mine(s))]
@@ -119,24 +121,24 @@ def ssh_session(binary):
 def edge_cases(binary):
     print("edge cases")
     results = []
-    s = pt.Session([IMAGE], binary=binary, env=QUIET)
+    s = pt.Session(cols=AUDIO_COLS, args=[IMAGE], binary=binary, env=QUIET)
     s.pump(1.0)
     results.append(report("image: no player, no label", not mine(s) and "snd" not in status(s)))
     s.finish()
 
-    s = pt.Session(["--mute", VIDEO], binary=binary, env=QUIET)
+    s = pt.Session(cols=AUDIO_COLS, args=["--mute", VIDEO], binary=binary, env=QUIET)
     s.pump(1.0)
     results.append(report("--mute: no player until s", not mine(s) and "mute" in status(s)))
     s.finish()
 
     venv_bin = os.path.join(pt.ROOT, ".venv", "bin")
-    s = pt.Session([VIDEO], binary=binary, env=dict(QUIET, PATH=venv_bin))
+    s = pt.Session(cols=AUDIO_COLS, args=[VIDEO], binary=binary, env=dict(QUIET, PATH=venv_bin))
     s.pump(1.5)
     results.append(report("player missing: video plays, status says so",
                           not mine(s) and "no ffplay" in status(s), status(s).split("│")[-1].strip()))
     s.finish()
 
-    s = pt.Session([VIDEO], binary=binary, env=QUIET)
+    s = pt.Session(cols=AUDIO_COLS, args=[VIDEO], binary=binary, env=QUIET)
     s.pump(1.5)
     player = mine(s)
     s.signal(signal.SIGKILL)

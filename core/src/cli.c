@@ -13,6 +13,7 @@
 #define OPT_MUTE  1003
 #define OPT_RAW   1004
 #define OPT_CLASSES 1005
+#define OPT_ENGINE 1006
 
 static void print_usage(FILE *out)
 {
@@ -31,8 +32,9 @@ static void print_usage(FILE *out)
         "  -f, --fps N            target frame rate (%d-%d, default %d)\n"
         "  -c, --color MODE       true | 256 | 16 | mono (default: detected)\n"
         "  -m, --mode MODE        art | photo (default: art)\n"
+        "      --engine           art: start with the engine (heavier) instead of raw + fill\n"
         "      --fill             art: leave flat areas empty (raw: letter fill)\n"
-        "      --raw              art: classic luminance ramp instead of the engine\n"
+        "      --raw              art: classic luminance ramp (the default)\n"
         "      --classes          art: debug view of the cell classes\n"
         "      --mute             start videos without sound (no sound over SSH anyway)\n"
         "  -e, --encoder NAME     photo: half | ascii (default: half)\n"
@@ -63,6 +65,7 @@ int cli_parse(int argc, char **argv, struct options *opt)
         { "fill",    no_argument,       NULL, OPT_FILL },
         { "mute",    no_argument,       NULL, OPT_MUTE },
         { "raw",     no_argument,       NULL, OPT_RAW },
+        { "engine",  no_argument,       NULL, OPT_ENGINE },
         { "classes", no_argument,       NULL, OPT_CLASSES },
         { "ascii",   no_argument,       NULL, 'a' },
         { "caps",    no_argument,       NULL, OPT_CAPS },
@@ -110,6 +113,9 @@ int cli_parse(int argc, char **argv, struct options *opt)
             break;
         case OPT_RAW:
             opt->raw = 1;
+            break;
+        case OPT_ENGINE:
+            opt->engine = 1;
             break;
         case OPT_CLASSES:
             opt->classes = 1;

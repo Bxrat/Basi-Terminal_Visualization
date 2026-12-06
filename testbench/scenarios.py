@@ -52,7 +52,7 @@ def report(name, ok, detail=""):
 
 def art_exact_and_resize(binary):
     print("art mode: screen == engine cells, through resizes")
-    s = pt.Session([IMAGE], rows=40, cols=120, binary=binary)
+    s = pt.Session(["--engine", IMAGE], rows=40, cols=120, binary=binary)
     s.pump(1.5)
     results = []
     for rows, cols in [(40, 120), (24, 80), (67, 240), (25, 80)]:
@@ -101,10 +101,19 @@ def art_exact_and_resize(binary):
 
 def keys_and_modes(binary):
     print("keys: mode / fill / colour / encoder / pause / help")
-    s = pt.Session(["--stats", IMAGE], rows=40, cols=120, binary=binary)
+    # default start: raw + letter fill, the screen exactly the baseline's cells
+    d = pt.Session([IMAGE], rows=40, cols=120, binary=binary)
+    d.pump(1.5)
+    glyph_errors, color_errors, total = compare(d, IMAGE, 40, 120, fill=True, raw=True)
+    default_ok = report("default start: raw+fill, screen == baseline cells",
+                        "raw+fill" in "".join(d.screen.glyph[-1]) and glyph_errors == 0 and color_errors == 0,
+                        f"glyph diff {glyph_errors}, colour diff {color_errors}")
+    d.finish()
+    s = pt.Session(["--stats", "--engine", IMAGE], rows=40, cols=120, binary=binary)
     s.pump(1.5)
     status_line = lambda: "".join(s.screen.glyph[-1])
-    results = [report("starts in art", " art " in status_line(), status_line().split("│")[2].strip())]
+    results = [default_ok,
+               report("--engine starts in art", " art " in status_line(), status_line().split("│")[2].strip())]
     s.send(b"f", 0.5)
     results.append(report("f -> art-flat", "art-flat" in status_line()))
     s.send(b"m", 0.6)

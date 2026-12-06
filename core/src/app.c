@@ -468,8 +468,10 @@ int app_run(const struct options *opt)
     a.signal_fd = a.timer_fd = -1;
     a.encoder = opt->encoder;
     a.mode = opt->mode;
-    a.fill = opt->fill;
-    a.raw = opt->raw;
+    /* default: raw + letter fill, light enough for any machine; the engine
+       (r key, --engine) costs ~3x more per frame (decision 2026-12-06) */
+    a.raw = opt->raw || !opt->engine;
+    a.fill = opt->fill || !opt->engine;
     a.classes = opt->classes;
     a.fps_target = opt->fps;
     a.running = 1;

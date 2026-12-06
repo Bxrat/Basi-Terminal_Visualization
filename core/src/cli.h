@@ -17,7 +17,8 @@ struct options {
     enum encoder encoder;       /* photo mode only */
     enum view_mode mode;
     int fill;                   /* art mode: fill cells without edges */
-    int raw;                    /* art mode: classic luminance ramp (baseline) */
+    int raw;                    /* art mode: classic luminance ramp (baseline, default) */
+    int engine;                 /* art mode: start with the engine instead of raw + fill */
     int classes;                /* art mode: cell classifier debug view */
     int mute;                   /* start with video sound off */
     int print_caps;
