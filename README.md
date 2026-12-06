@@ -69,8 +69,7 @@ Bir noktaya dikkat edin: Derleme sırasında proje klasörünün yolu programın
 ```bash
 basi resim.jpg          # resim
 basi video.mp4          # video, sonuna gelince başa sarar
-basi cam                # /dev/video0 kamerası
-basi cam:1              # /dev/video1 (ya da doğrudan: basi /dev/video1)
+basi cam:X              # /dev/videoX cihazı
 basi screen             # X11 masaüstü
 basi screen:2           # ikinci ekran
 basi                    # yerleşik test deseni
