@@ -144,7 +144,9 @@ class CameraSource:
     def __init__(self, device):
         capture = cv2.VideoCapture(device, cv2.CAP_V4L2)
         if not capture.isOpened():
-            raise vx.SourceNotSupported(f"cannot open camera: {device}")
+            # V4L2 lets one program stream at a time: busy is the usual cause
+            raise vx.SourceNotSupported(f"cannot open camera: {device} "
+                                        "(busy? another program may be using it)")
         capture.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*"MJPG"))
         capture.set(cv2.CAP_PROP_FRAME_WIDTH, CAMERA_SIZE[0])
         capture.set(cv2.CAP_PROP_FRAME_HEIGHT, CAMERA_SIZE[1])

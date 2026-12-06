@@ -138,9 +138,11 @@ def failures(binary):
     s.signal(signal.SIGTERM)
     status = s.finish(quit_key=None)
     results.append(report("SIGTERM", status == 0 and s.restored(), f"code {status}"))
-    for args, env, expect in ((["cam:9"], None, "no such camera"),
-                              (["screen:9"], None, "no screen 9"),
-                              (["screen"], {"DISPLAY": ""}, "needs an X11 session")):
+    cases = [(["cam:9"], None, "no such camera"),
+             (["screen"], {"DISPLAY": ""}, "needs an X11 session")]
+    if os.environ.get("DISPLAY"):                           # a wrong screen number needs a screen
+        cases.append((["screen:9"], None, "no screen 9"))
+    for args, env, expect in cases:
         s = pt.Session(args, binary=binary, env=dict(os.environ, **env) if env else None)
         status = s.finish(quit_key=None)
         first = s.after_exit().splitlines()[0] if s.after_exit() else ""

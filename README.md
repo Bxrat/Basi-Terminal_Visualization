@@ -1,8 +1,8 @@
 # basi
 
-![Linus Torvalds'ın bir fotoğrafı basi ile terminalde](media/linus_raw_fill.png)
+![Bir fotoğraf basi ile terminalde](media/pi_raw_fill.png)
 
-*474x314 piksellik bir fotoğraf, 378x97 karakterlik Konsole penceresinde: klasik parlaklık rampası ve düz alan harf dolgusu (`r` ve `f` tuşları), truecolor. Alttaki durum çubuğu saniyede 30 kare, kare başına 0.55 ms gösteriyor.*
+*1080x626 piksellik bir fotoğraf, 378x97 karakterlik Konsole penceresinde: klasik parlaklık rampası ve düz alan harf dolgusu (`r` ve `f` tuşları), truecolor. Alttaki durum çubuğu saniyede 29.9 kare, kare başına 0.46 ms ve 0.1 KB veri gösteriyor.*
 
 basi, resimleri, videoları, kamerayı ve masaüstü ekranını doğrudan terminalde, karakterlerle gösteren bir görüntüleyici. Grafik arayüzün olmadığı ya da çöktüğü, makineye yalnızca SSH veya konsol üzerinden ulaşabildiğiniz durumlar düşünülerek yazıldı.
 

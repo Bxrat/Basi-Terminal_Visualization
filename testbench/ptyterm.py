@@ -131,7 +131,8 @@ class Session:
         self.raw = bytearray()
         self.pid, self.fd = pty.fork()
         if self.pid == 0:
-            os.environ.update(TERM="xterm-256color", COLORTERM="truecolor", LANG="tr_TR.UTF-8")
+            os.environ.update(TERM="xterm-256color", COLORTERM="truecolor",
+                              LANG="C.UTF-8", LC_ALL="C.UTF-8")   # present on every glibc system
             os.environ.update(env or {})
             os.chdir(ROOT)
             os.execv(binary, [binary] + list(args))
