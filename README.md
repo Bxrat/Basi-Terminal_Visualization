@@ -6,8 +6,6 @@
 
 basi, resimleri, videoları, kamerayı ve masaüstü ekranını doğrudan terminalde, karakterlerle gösteren bir görüntüleyici. Grafik arayüzün olmadığı ya da çöktüğü, makineye yalnızca SSH veya konsol üzerinden ulaşabildiğiniz durumlar düşünülerek yazıldı.
 
-Bu proje Samsun Üniversitesi YZM209 Sayısal Görüntü İşleme dersi için geliştiriliyor. Tam adı: *Sayısal Görüntü İşleme Teknikleriyle Terminal Ortamında Net ve Akıcı Karakter Tabanlı Görselleştirme Uygulaması*.
-
 ## Neden?
 
 Terminalde görüntü gösteren araçların çoğu kareyi karakter ızgarasına küçültür ve her hücrenin ortalama parlaklığına göre bir karakter seçer. Bu yöntem hızlıdır ama kenarlar, nesne sınırları ve küçük yazılar bu küçültme sırasında kaybolur. basi bu dönüşümü bir görüntü işleme problemi olarak ele alır. Kare önce filtreleme, kenar bulma ve eşikleme gibi adımlardan geçer, sonra karakterlere çevrilir. Amaç, düşük çözünürlüklü bir karakter ızgarasında bile şekillerin seçilebilmesi.
