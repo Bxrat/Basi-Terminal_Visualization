@@ -7,6 +7,8 @@
 import cv2
 import numpy as np
 
+import vision.native as native
+
 # Density levels, light ink -> heavy ink. One level per brightness band.
 LEVELS = ("ijlrt1", "cvxznuso7", "aekyfhdbpq2345", "wmgAEFHKPRSUXYZ69", "MWNBQDGO08")
 FLAT_STD = 12.0         # colour std (0-255) of a cell block below which it is flat
@@ -25,6 +27,8 @@ def cell_stats(canvas, geometry, stats_scale=STATS_SCALE):
     # var = E[x^2] - E[x]^2 needs two resizes and no Python loop.
     # The blocks are first shrunk by stats_scale (8x16 -> 4x8): float work
     # drops 4x, flat / not flat stays the same decision.
+    if native.available and stats_scale == 2 and geometry.cell_w % 2 == 0 and geometry.cell_h % 2 == 0:
+        return native.cell_stats(canvas, geometry.cell_w, geometry.cell_h)    # same result, in C
     size = (geometry.cols, geometry.rows)
     sample_w = max(1, geometry.cell_w // stats_scale)
     sample_h = max(1, geometry.cell_h // stats_scale)

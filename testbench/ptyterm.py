@@ -46,6 +46,18 @@ class Screen:
         self.x = self.y = 0
         self.cur_fg, self.cur_bg, self.reverse = DEFAULT_FG, DEFAULT_BG, False
         self.pending = b""
+        # Linux console (TERM=linux), as drivers/tty/vt/vt.c does it: 90-97 turn
+        # bold (intensity) on and 100-107 blink on; both stay until 0 / 22 / 25,
+        # and while on, the 8 normal colours are shown bright (index + 8)
+        self.linux_vt = getattr(self, "linux_vt", False)
+        self.bold = self.blink = False
+        self.fg_index = self.bg_index = None
+
+    def _show16(self):
+        if self.fg_index is not None:
+            self.cur_fg = ANSI16[self.fg_index | (8 if self.linux_vt and self.bold else 0)]
+        if self.bg_index is not None:
+            self.cur_bg = ANSI16[self.bg_index | (8 if self.linux_vt and self.blink else 0)]
 
     def resize(self, rows, cols):
         self.__init__(rows, cols)
@@ -83,20 +95,34 @@ class Screen:
             n = nums[i]
             if n == 0:
                 self.cur_fg, self.cur_bg, self.reverse = DEFAULT_FG, DEFAULT_BG, False
+                self.bold = self.blink = False
+                self.fg_index = self.bg_index = None
+            elif n in (1, 22, 5, 25):
+                if n in (1, 22):
+                    self.bold = n == 1
+                else:
+                    self.blink = n == 5
+                self._show16()
             elif n == 7:
                 self.reverse = True
             elif n == 39:
-                self.cur_fg = DEFAULT_FG
+                self.cur_fg, self.fg_index = DEFAULT_FG, None
             elif n == 49:
-                self.cur_bg = DEFAULT_BG
+                self.cur_bg, self.bg_index = DEFAULT_BG, None
             elif 30 <= n <= 37:
-                self.cur_fg = ANSI16[n - 30]
+                self.fg_index = n - 30
+                self._show16()
             elif 90 <= n <= 97:
-                self.cur_fg = ANSI16[n - 82]
+                self.fg_index = n - 82
+                self.bold = self.bold or self.linux_vt
+                self._show16()
             elif 40 <= n <= 47:
-                self.cur_bg = ANSI16[n - 40]
+                self.bg_index = n - 40
+                self._show16()
             elif 100 <= n <= 107:
-                self.cur_bg = ANSI16[n - 92]
+                self.bg_index = n - 92
+                self.blink = self.blink or self.linux_vt
+                self._show16()
             elif n in (38, 48):
                 if nums[i + 1] == 2:
                     color = tuple(nums[i + 2:i + 5])
@@ -105,9 +131,9 @@ class Screen:
                     color = xterm256(nums[i + 2])
                     i += 2
                 if n == 38:
-                    self.cur_fg = color
+                    self.cur_fg, self.fg_index = color, None
                 else:
-                    self.cur_bg = color
+                    self.cur_bg, self.bg_index = color, None
             i += 1
 
     def _put(self, raw):
@@ -128,6 +154,7 @@ class Session:
     # basi in a pty: send keys, resize, pump output into a Screen.
     def __init__(self, args, rows=40, cols=120, binary=RELEASE, env=None):
         self.screen = Screen(rows, cols)
+        self.screen.linux_vt = (env or {}).get("TERM") == "linux"
         self.raw = bytearray()
         self.pid, self.fd = pty.fork()
         if self.pid == 0:

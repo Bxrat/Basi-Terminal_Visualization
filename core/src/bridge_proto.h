@@ -25,18 +25,20 @@
    The core never reads the slot it has requested, and requests the other
    slot only after it switched to the one just delivered. */
 
-#define BRIDGE_PROTOCOL_VERSION 6
+#define BRIDGE_PROTOCOL_VERSION 9
 #define BRIDGE_CHANNELS_PIXELS  3       /* RGB, uint8, row-major, no padding */
 #define BRIDGE_CHANNELS_CELLS   4       /* ascii, r, g, b */
 #define BRIDGE_TEXT_MAX         200
 
 /* REQUEST flags: user choices the worker must honour */
-#define BRIDGE_FLAG_FILL        (1u << 0)   /* art engine: leave flat areas empty;
-                                               raw: fill flat cells with letters */
+#define BRIDGE_FLAG_FILL        (1u << 0)   /* art (engine and raw): flat cells get the
+                                               letter fill (lines keep their glyphs) */
 #define BRIDGE_FLAG_RAW         (1u << 1)   /* art: classic luminance ramp instead of the
                                                engine (the comparison baseline) */
 #define BRIDGE_FLAG_CLASSES     (1u << 2)   /* art: debug view of the cell classifier
                                                (flat / ramp / texture / edge / thin) */
+#define BRIDGE_FLAG_LIGHT       (1u << 3)   /* automatic brightness / contrast for dark and
+                                               flat scenes (vision/light.py; `b`, --no-light) */
 
 /* HELLO flags: what the source is */
 #define BRIDGE_HELLO_MEDIA_FILE (1u << 0)   /* timed file (video): FRAME carries its media

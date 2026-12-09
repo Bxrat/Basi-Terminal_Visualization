@@ -14,6 +14,7 @@ import vision.baseline as baseline
 import vision.bridge as br
 import vision.cellgrid as cg
 import vision.classify as cl
+import vision.light as light
 import vision.scale as sc
 import vision.sources as src
 
@@ -25,6 +26,7 @@ class ArtStage:
     # stabilised (art.stabilise): video noise does not repaint the screen.
     def __init__(self):
         self.canvas_cache = sc.FitCache()
+        self.light = light.Light()
         self.key = None
         self.cells = None
 
@@ -35,6 +37,9 @@ class ArtStage:
             canvas = self.canvas_cache.get(image, image_version, geometry.height, geometry.width,
                                            geometry.pixel_aspect)
             region = self.canvas_cache.region
+            if request.light:           # dark / flat scenes (#043); the cache keeps the original
+                canvas = canvas.copy()
+                self.light.apply(canvas, region, key=key[1:4])
             if request.classes:
                 cl.process(canvas, geometry, frame, region=region)
             elif request.raw:
@@ -54,6 +59,7 @@ def serve(link, spec):
     source = src.open_source(spec)
     link.hello(source.label, br.HELLO_MEDIA_FILE if source.media_file else 0)
     photo = sc.FitCache()
+    photo_light = light.Light()
     art_stage = ArtStage()
     while True:
         request = link.wait_request()
@@ -66,6 +72,8 @@ def serve(link, spec):
             art_stage.fill(image, source.version, request, frame)
         else:
             photo.fill(image, source.version, frame, request.aspect)
+            if request.light:
+                photo_light.apply(frame, photo.region, key=(request.width, request.height))
         del frame
         media = source.media_time(request.clock) if source.media_file else 0.0
         link.submit(request, time.perf_counter_ns() - began, media)

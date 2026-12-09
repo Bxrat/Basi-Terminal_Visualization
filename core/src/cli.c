@@ -14,6 +14,7 @@
 #define OPT_RAW   1004
 #define OPT_CLASSES 1005
 #define OPT_ENGINE 1006
+#define OPT_NO_LIGHT 1008
 
 static void print_usage(FILE *out)
 {
@@ -33,7 +34,8 @@ static void print_usage(FILE *out)
         "  -c, --color MODE       true | 256 | 16 | mono (default: detected)\n"
         "  -m, --mode MODE        art | photo (default: art)\n"
         "      --engine           art: start with the engine (heavier) instead of raw + fill\n"
-        "      --fill             art: leave flat areas empty (raw: letter fill)\n"
+        "      --no-light         no automatic brightness / contrast for dark scenes\n"
+        "      --fill             art: letter fill of flat areas (on by default in raw)\n"
         "      --raw              art: classic luminance ramp (the default)\n"
         "      --classes          art: debug view of the cell classes\n"
         "      --mute             start videos without sound (no sound over SSH anyway)\n"
@@ -44,7 +46,7 @@ static void print_usage(FILE *out)
         "  -h, --help             show this help\n"
         "  -V, --version          show version\n"
         "\n"
-        "Keys: q quit, h help, space pause, m mode, f fill, r raw, d classes, e encoder, c color, s sound, +/- fps\n",
+        "Keys: q quit, h help, space pause, m mode, f fill, r raw, d classes, e encoder, b light, c color, s sound, +/- fps\n",
         TV_MIN_FPS, TV_MAX_FPS, TV_DEFAULT_FPS);
 }
 
@@ -66,6 +68,7 @@ int cli_parse(int argc, char **argv, struct options *opt)
         { "mute",    no_argument,       NULL, OPT_MUTE },
         { "raw",     no_argument,       NULL, OPT_RAW },
         { "engine",  no_argument,       NULL, OPT_ENGINE },
+        { "no-light", no_argument,      NULL, OPT_NO_LIGHT },
         { "classes", no_argument,       NULL, OPT_CLASSES },
         { "ascii",   no_argument,       NULL, 'a' },
         { "caps",    no_argument,       NULL, OPT_CAPS },
@@ -116,6 +119,9 @@ int cli_parse(int argc, char **argv, struct options *opt)
             break;
         case OPT_ENGINE:
             opt->engine = 1;
+            break;
+        case OPT_NO_LIGHT:
+            opt->no_light = 1;
             break;
         case OPT_CLASSES:
             opt->classes = 1;

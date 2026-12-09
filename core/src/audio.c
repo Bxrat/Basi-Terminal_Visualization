@@ -51,10 +51,16 @@ static void exec_player(const char *url, uint64_t media_ns, pid_t parent)
     dup2(null_fd, STDOUT_FILENO);
     dup2(null_fd, STDERR_FILENO);
 
-    char start[32];
+    /* -ss alone lands on the video keyframe before the position (the demuxer
+       seeks the default stream): measured 3-4.4 s early on the test videos,
+       so the sound fell behind after every pause. -ss keeps the seek fast,
+       atrim drops the audio between that keyframe and the position: playback
+       starts exactly there (measured 0 ms off, docs/actions_taken.txt #032). */
+    char start[32], trim[48];
     snprintf(start, sizeof start, "%.3f", (double)media_ns / 1e9);
+    snprintf(trim, sizeof trim, "atrim=start=%s", start);
     execlp(TV_AUDIO_PLAYER, TV_AUDIO_PLAYER, "-nodisp", "-vn", "-sn", "-autoexit",
-           "-loglevel", "quiet", "-ss", start, url, (char *)NULL);
+           "-loglevel", "quiet", "-ss", start, "-af", trim, url, (char *)NULL);
     _exit(AUDIO_EXEC_FAILED);
 }
 

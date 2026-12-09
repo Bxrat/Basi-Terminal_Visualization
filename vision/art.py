@@ -4,7 +4,10 @@
 #                          the cell's Canny edge block (| / \ - _ ( ) ...)
 #   ramp, texture, flat -> tone glyph from the ramp measured on the console
 #                          font (ink coverage), by the cell's brightness
-#   flat with `f`       -> blank (the "empty flat areas" choice)
+#   flat with `f`       -> the raw mode's letter fill (vision/fill.py): flat,
+#                          not dark cells get letters / digits whose ink grows
+#                          with brightness; line cells keep their line glyphs
+#                          (decision 2026-12-07, #038)
 # Colour: the cell's mean colour; line colours are brightened to stay visible.
 # Video: a cell keeps its previous colour while its glyph is unchanged and
 # the colour moved by at most COLOUR_HYSTERESIS (compression noise), so the
@@ -35,6 +38,8 @@ OTSU_STEP = 4                   # Otsu threshold from every 4th pixel in each di
 BORDER_MARGIN = int(np.ceil(3 * BLUR_SIGMA)) + 1   # the blur spreads the letterbox step this far
 LINE_MIN_LUMA = 110.0           # line colours are brightened up to this
 COLOUR_HYSTERESIS = 8           # video: colour changes up to this (per channel) are ignored
+GLYPH_HYSTERESIS = 4            # video: a glyph change with the cell's brightness moved by
+                                # at most this (luma, 0-255) keeps the old glyph (#045)
 
 # tone ramp measured on the font, light -> heavy ink (vision/glyphs.py)
 TONE_CHARS, _ = gl.measured_ramp()
@@ -110,7 +115,7 @@ def line_glyphs(canvas, geometry, region, line_y, line_x, analysis, templates):
 
 def process(canvas, geometry, cells, fill=False, region=None, templates=TEMPLATES):
     # canvas: (height, width, 3) RGB at analysis resolution; cells: (rows, cols, 4) output
-    # fill: the `f` choice, here "leave flat areas empty"
+    # fill: the `f` choice, the letter fill of flat cells (same rule as raw)
     analysis = cl.analyse(canvas, geometry, region)
     classes = analysis.classes
     colour = analysis.colour
@@ -118,9 +123,11 @@ def process(canvas, geometry, cells, fill=False, region=None, templates=TEMPLATE
     cells[..., 0] = tone_codes(analysis.luma)
     cells[..., 1:] = colour
     if fill:
-        cells[classes == cl.FLAT, 0] = ord(" ")
+        mean, std = fl.cell_stats(canvas, geometry)
+        fl.fill_flat(cells, mean, std)
     cells[~analysis.inside, 0] = ord(" ")
 
+    # lines come last: they win over the tone and the fill
     line_y, line_x = np.nonzero((classes == cl.EDGE) | (classes == cl.THIN))
     if len(line_y):
         cells[line_y, line_x, 0] = line_glyphs(canvas, geometry, region, line_y, line_x,
@@ -130,10 +137,19 @@ def process(canvas, geometry, cells, fill=False, region=None, templates=TEMPLATE
     cells[blank, 1:] = 0
 
 
-def stabilise(cells, previous, threshold=COLOUR_HYSTERESIS):
-    # Temporal hysteresis for video: where the glyph did not change and no
-    # colour channel moved by more than threshold, keep the colour on screen.
-    # previous: the cells sent last time (same size and options).
+def stabilise(cells, previous, threshold=COLOUR_HYSTERESIS, glyph_band=GLYPH_HYSTERESIS):
+    # Temporal hysteresis for video. previous: the cells sent last time (same
+    # size and options).
+    #   glyph : a cell whose glyph changed while its brightness moved by at
+    #           most glyph_band keeps the old glyph: noise at a ramp step no
+    #           longer flips it (static webcam: 4.7 -> 0.7 % of the glyphs per
+    #           frame; moving video: ~3 % shown one frame late, within 4 luma)
+    #   colour: where the glyph is the same and no colour channel moved by
+    #           more than threshold, keep the colour on screen
+    if glyph_band > 0:
+        moved = np.abs(fl.luma(cells[..., 1:]) - fl.luma(previous[..., 1:]))
+        hold = (cells[..., 0] != previous[..., 0]) & (moved <= glyph_band)
+        cells[hold, 0] = previous[hold, 0]
     same = cells[..., 0] == previous[..., 0]
     delta = np.abs(cells[..., 1:].astype(np.int16) - previous[..., 1:]).max(axis=2)
     keep = same & (delta <= threshold)

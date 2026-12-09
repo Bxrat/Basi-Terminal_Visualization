@@ -19,6 +19,7 @@ struct options {
     int fill;                   /* art mode: fill cells without edges */
     int raw;                    /* art mode: classic luminance ramp (baseline, default) */
     int engine;                 /* art mode: start with the engine instead of raw + fill */
+    int no_light;               /* no automatic brightness / contrast for dark scenes */
     int classes;                /* art mode: cell classifier debug view */
     int mute;                   /* start with video sound off */
     int print_caps;

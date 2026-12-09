@@ -12,8 +12,14 @@
 #   EDGE    strong change, one direction (step)    -> line glyph
 #   THIN    a thin line (roof): the gradients on its two flanks point at
 #           each other and cancel when summed     -> line glyph
+#
+# The heavy per-pixel measurements run in C (vision/native) when the library
+# is built; the Python below is the same computation, kept as the fallback.
+# lab/classify.py is the specification (testbench/equivalence.py).
 import cv2
 import numpy as np
+
+import vision.native as native
 
 FLAT, RAMP, TEXTURE, EDGE, THIN = range(5)
 CLASS_NAMES = ("flat", "ramp", "texture", "edge", "thin")
@@ -71,13 +77,24 @@ def preprocess(canvas, region=None, step=1):
         grey = cv2.resize(grey, (grey.shape[1] // step, grey.shape[0] // step),
                           interpolation=cv2.INTER_AREA)
     grey = cv2.medianBlur(grey, MEDIAN_KSIZE)
-    x, y, width, height = region if region else (0, 0, grey.shape[1], grey.shape[0])
-    sample = grey[y:y + height:STATS_STEP, x:x + width:STATS_STEP]
-    low, high = np.percentile(sample, STRETCH_PERCENTILES)
+    low, high = stretch_range(grey, region)
     grey = grey.astype(np.float32)
     if high - low >= STRETCH_MIN_RANGE:
         grey = np.clip((grey - low) * np.float32(255.0 / (high - low)), 0, 255)
     return grey.astype(np.float32, copy=False)      # percentiles are float64
+
+
+def stretch_range(grey, region):
+    x, y, width, height = region if region else (0, 0, grey.shape[1], grey.shape[0])
+    sample = grey[y:y + height:STATS_STEP, x:x + width:STATS_STEP]
+    return np.percentile(sample, STRETCH_PERCENTILES)
+
+
+def native_preprocess(canvas, geometry, region, step):
+    # the same as preprocess() + the cells' mean colours, in C (bit for bit)
+    small, colour = native.prepare(canvas, step, geometry.cell_w, geometry.cell_h)
+    low, high = stretch_range(small, region)
+    return native.stretch(small, low, high, high - low >= STRETCH_MIN_RANGE), colour
 
 
 def clear_outside(images, region, margin):
@@ -110,8 +127,31 @@ def analyse(canvas, geometry, region=None):
     step = analysis_step(geometry)
     if region:
         region = tuple(v // step for v in region)
-    grey = preprocess(canvas, region, step)
+    colour = None
+    if native.available and step in (1, 2):
+        grey, colour = native_preprocess(canvas, geometry, region, step)
+    else:
+        grey = preprocess(canvas, region, step)
+    if native.available:
+        votes, level, cancel, inside_mean, luma = native.cell_features(
+            grey, geometry.cell_w // step, geometry.cell_h // step, region, BORDER_MARGIN, CANCEL_SIGMA)
+    else:
+        votes, level, cancel, inside_mean, luma = measure(grey, size, region)
+    direction = votes.argmax(axis=2).astype(np.uint8)
+    # coherence over the cell and its 8 neighbours: a line continues into its
+    # neighbours in the same direction, texture votes at random
+    pooled = cv2.boxFilter(votes, -1, (3, 3), normalize=False)
+    total = pooled.sum(axis=2)
+    coherence = (pooled.max(axis=2) / np.maximum(total, 1e-6)).astype(np.float32)
+    cell_inside = inside_mean > 0.5
+    if colour is None:
+        colour = cell_mean(canvas, size)
+    return decide(size, rows, cols, direction, coherence, level, cancel, cell_inside, luma, colour)
 
+
+def measure(grey, size, region):
+    # the per-pixel part: Sobel, direction votes, the roof test's blurs, cell
+    # means (C version: vision/native/kernels.c basi_cell_features)
     gx = cv2.Sobel(grey, cv2.CV_32F, 1, 0, ksize=SOBEL_KSIZE)
     gy = cv2.Sobel(grey, cv2.CV_32F, 0, 1, ksize=SOBEL_KSIZE)
     inside = np.ones(grey.shape, dtype=np.float32)
@@ -125,13 +165,6 @@ def analyse(canvas, geometry, region=None):
     edge_angle += 90.0 + 22.5
     bins = (edge_angle * np.float32(1 / 45.0)).astype(np.uint8) & 3
     votes = np.stack([cell_mean(np.where(bins == k, magnitude, 0), size) for k in range(4)], axis=2)
-    direction = votes.argmax(axis=2).astype(np.uint8)
-    # coherence over the cell and its 8 neighbours: a line continues into its
-    # neighbours in the same direction, texture votes at random
-    pooled = cv2.boxFilter(votes, -1, (3, 3), normalize=False)
-    total = pooled.sum(axis=2)
-    coherence = (pooled.max(axis=2) / np.maximum(total, 1e-6)).astype(np.float32)
-
     level = cell_mean(magnitude, size)
     # roof test: sum the gradient vectors around each pixel (Gaussian weights)
     near = (0, 0)
@@ -139,11 +172,12 @@ def analyse(canvas, geometry, region=None):
                               cv2.GaussianBlur(gy, near, CANCEL_SIGMA))
     spread = cv2.GaussianBlur(magnitude, near, CANCEL_SIGMA)
     cancel = cell_mean(resultant, size) / np.maximum(cell_mean(spread, size), 1e-6)
-    cell_inside = cell_mean(inside, size) > 0.5
+    return votes, level, cancel, cell_mean(inside, size), cell_mean(grey, size)
 
+
+def decide(size, rows, cols, direction, coherence, level, cancel, cell_inside, luma, colour):
     # gentle ramps are invisible to a 3x3 Sobel (a fraction of a grey level per
     # pixel); on the grid of cell means they are a clear, steady slope
-    luma = cell_mean(grey, size)
     slope = cv2.magnitude(cv2.Sobel(luma, cv2.CV_32F, 1, 0, ksize=3),
                           cv2.Sobel(luma, cv2.CV_32F, 0, 1, ksize=3)) / 8.0
     # cells next to the letterbox would see the black bar as a slope
@@ -168,7 +202,7 @@ def analyse(canvas, geometry, region=None):
     classes[~cell_inside] = FLAT
 
     return Analysis(classes, direction, coherence, level, luma,
-                    cell_mean(canvas, size), cell_inside, edge_level, flat_level)
+                    colour, cell_inside, edge_level, flat_level)
 
 
 def clean_lines(classes, level, flat_level):

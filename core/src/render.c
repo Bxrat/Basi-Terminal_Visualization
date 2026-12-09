@@ -91,7 +91,7 @@ int renderer_present(struct renderer *r, const struct grid *back, int fd)
             uint32_t glyph = src->glyph;
             if (glyph < 0x20 || (!r->utf8 && glyph > 0x7E))
                 glyph = glyph < 0x20 ? ' ' : '?';
-            uint32_t fg = palette_quantize(r->color, src->fg);
+            uint32_t fg = palette_quantize_fg(r->color, src->fg, src->bg == COLOR_DEFAULT);
             uint32_t bg = palette_quantize(r->color, src->bg);
             if (dst->glyph == glyph && dst->fg == fg && dst->bg == bg && dst->attr == src->attr)
                 continue;
@@ -104,11 +104,11 @@ int renderer_present(struct renderer *r, const struct grid *back, int fd)
                 last_fg = last_bg = COLOR_UNSET;
             }
             if (fg != last_fg) {
-                palette_emit(b, r->color, fg, 0);
+                palette_emit(b, r->color, fg, 0, (src->attr & ATTR_BOLD) != 0);
                 last_fg = fg;
             }
             if (bg != last_bg) {
-                palette_emit(b, r->color, bg, 1);
+                palette_emit(b, r->color, bg, 1, (src->attr & ATTR_BOLD) != 0);
                 last_bg = bg;
             }
             outbuf_put_utf8(b, glyph);

@@ -16,16 +16,17 @@ import numpy as np
 
 import vision.exceptions as vx
 
-PROTOCOL_VERSION = 6
+PROTOCOL_VERSION = 9
 MSG_HELLO = 1
 MSG_REQUEST = 2
 MSG_FRAME = 3
 MSG_ERROR = 4
 CHANNELS_PIXELS = 3
 CHANNELS_CELLS = 4
-FLAG_FILL = 1 << 0          # REQUEST, engine: empty flat areas; raw: letter fill
+FLAG_FILL = 1 << 0          # REQUEST, art (engine and raw): letter fill of flat cells
 FLAG_RAW = 1 << 1           # REQUEST, art: classic luminance ramp (baseline)
 FLAG_CLASSES = 1 << 2       # REQUEST, art: debug view of the cell classes
+FLAG_LIGHT = 1 << 3         # REQUEST: automatic brightness / contrast (vision/light.py)
 HELLO_MEDIA_FILE = 1 << 0   # HELLO: timed file, FRAME carries its media position
 TEXT_MAX = 200
 
@@ -44,6 +45,7 @@ class Request:
         self.fill = bool(self.flags & FLAG_FILL)
         self.raw = bool(self.flags & FLAG_RAW)
         self.classes = bool(self.flags & FLAG_CLASSES)
+        self.light = bool(self.flags & FLAG_LIGHT)
 
 
 class Bridge:

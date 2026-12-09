@@ -23,14 +23,18 @@ LOOP_SECONDS = 3
 
 
 def players():
-    # (pid, ppid, start position) of every running ffplay started by basi
+    # (pid, ppid, start position, atrim start) of every running ffplay started
+    # by basi; atrim must equal -ss: -ss alone lands on the keyframe before
+    # the position, seconds early (docs/actions_taken.txt #032)
     out = subprocess.run(["ps", "-eo", "pid=,ppid=,args="], capture_output=True, text=True).stdout
     found = []
     for line in out.splitlines():
         pid, ppid, args = line.split(None, 2)
         words = args.split()
         if words and os.path.basename(words[0]) == "ffplay" and "-nodisp" in words:
-            found.append((int(pid), int(ppid), float(words[words.index("-ss") + 1])))
+            trim = next((w for w in words if w.startswith("atrim=start=")), None)
+            found.append((int(pid), int(ppid), float(words[words.index("-ss") + 1]),
+                          float(trim.split("=")[2]) if trim else None))
     return found
 
 
@@ -74,6 +78,8 @@ def local_playback(binary):
     # ~2.5 s of playback minus worker start-up (~0.3 s) before the first frame
     ok = len(found) == 1 and 1.8 < found[0][2] < 2.8
     results.append(report("resume restarts at the paused position", ok, f"{found}"))
+    results.append(report("resume: audio trimmed to exactly that position (atrim = -ss)",
+                          len(found) == 1 and found[0][3] == found[0][2], f"{found}"))
     s.send(b"s", 0.3)
     results.append(report("s mutes (player gone, status mute)", not mine(s) and "mute" in status(s)))
     s.pump(0.5)

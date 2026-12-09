@@ -16,3 +16,6 @@ test_results/
 # course documents (personal information) and office lock files
 *.pdf
 .~lock.*
+
+# project backups (zips hold docs and course PDFs with personal information)
+backup/

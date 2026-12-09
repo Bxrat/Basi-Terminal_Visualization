@@ -43,6 +43,7 @@ struct app {
     int fill;
     int raw;                    /* art: baseline ramp instead of the engine */
     int classes;                /* art: classifier debug view (wins over raw) */
+    int light;                  /* automatic brightness / contrast (worker) */
     enum encoder encoder;       /* photo mode */
     enum color_mode color;
     int utf8;
@@ -128,7 +129,7 @@ static void app_advance_clock(struct app *a)
     a->play_last_ns = now;
 }
 
-static const char *mode_label(const struct app *a)
+static const char *view_label(const struct app *a)
 {
     if (a->mode == VIEW_PHOTO)
         return encoder_name(a->encoder);
@@ -136,7 +137,17 @@ static const char *mode_label(const struct app *a)
         return "classes";
     if (a->raw)
         return a->fill ? "raw+fill" : "raw";
-    return a->fill ? "art-flat" : "art";     /* engine: f empties flat areas */
+    return a->fill ? "art+fill" : "art";     /* f: letter fill of flat areas, as in raw */
+}
+
+/* the view, and ",nolight" while the automatic light (b) is off */
+static const char *mode_label(const struct app *a)
+{
+    static char label[48];
+    if (!a->use_bridge || a->light)
+        return view_label(a);
+    snprintf(label, sizeof label, "%s,nolight", view_label(a));
+    return label;
 }
 
 /* Without the worker the built-in pattern stands in; art mode shows it through
@@ -171,6 +182,8 @@ static struct bridge_frame_spec current_spec(const struct app *a)
         spec.channels = BRIDGE_CHANNELS_PIXELS;
         spec.aspect = encoder_pixel_aspect(a->encoder);
     }
+    if (a->light)
+        spec.flags |= BRIDGE_FLAG_LIGHT;
     return spec;
 }
 
@@ -346,9 +359,14 @@ static void app_handle_key(struct app *a, const struct key_event *event)
                 app_request(a);
             }
             break;
+        case 'b':
+            a->light = !a->light;
+            app_request(a);
+            break;
         case 'c':
             a->color = (enum color_mode)((a->color + 1) % COLOR_MODE_COUNT);
             renderer_set_color(&a->renderer, a->color);
+            app_request(a);         /* redraw now, also while paused */
             break;
         case '+': case '=':
             app_set_fps(a, a->fps_target + TV_FPS_STEP);
@@ -457,6 +475,8 @@ int app_print_caps(const struct options *opt)
     if (term_size(&cols, &rows) == 0)
         printf("size       %dx%d\n", cols, rows);
     printf("color      %s%s\n", palette_name(color), opt->color_forced ? " (forced)" : "");
+    palette_init();
+    printf("palette16  %s, hue rule\n", palette16_name());
     printf("charset    %s%s\n", utf8 ? "utf-8" : "ascii", opt->ascii_forced ? " (forced)" : "");
     return TV_OK;
 }
@@ -473,6 +493,7 @@ int app_run(const struct options *opt)
     a.raw = opt->raw || !opt->engine;
     a.fill = opt->fill || !opt->engine;
     a.classes = opt->classes;
+    a.light = !opt->no_light;
     a.fps_target = opt->fps;
     a.running = 1;
 
