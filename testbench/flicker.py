@@ -81,21 +81,29 @@ def main():
     clean = cv2.cvtColor(cv2.imread(os.path.join(ROOT, STILL)), cv2.COLOR_BGR2RGB).astype(np.float32)
     noisy = [np.clip(clean + rng.normal(0, NOISE_STD, clean.shape), 0, 255).astype(np.uint8)
              for _ in range(FRAMES)]
-    capture = cv2.VideoCapture(os.path.join(ROOT, VIDEO[0]))
+    moving = []
+    capture = cv2.VideoCapture(os.path.join(ROOT, VIDEO[0]))   # test data may be missing (Pi)
     capture.set(cv2.CAP_PROP_POS_MSEC, VIDEO[1] * 1000)
-    moving = [cv2.cvtColor(capture.read()[1], cv2.COLOR_BGR2RGB) for _ in range(FRAMES)]
+    while len(moving) < FRAMES:
+        got, image = capture.read()
+        if not got:
+            break
+        moving.append(cv2.cvtColor(image, cv2.COLOR_BGR2RGB))
     print(f"flicker: {COLS}x{ROWS}, raw + fill + light, {FRAMES} frames")
     request = Request()
     band = art.GLYPH_HYSTERESIS
     off, on = flicker(play(noisy, request, 0)), flicker(play(noisy, request, band))
-    moving_off, moving_on = play(moving, request, 0), play(moving, request, band)
-    late = lag(moving_on, moving_off)
     print(f"  static noisy (std {NOISE_STD}): glyph flicker {100 * off[0]:.1f} % -> {100 * on[0]:.1f} %, "
           f"colour {100 * off[1]:.1f} % -> {100 * on[1]:.1f} %")
-    print(f"  moving ({os.path.basename(VIDEO[0])}): glyph changes {100 * flicker(moving_off)[0]:.1f} % -> "
-          f"{100 * flicker(moving_on)[0]:.1f} %, lag {100 * late:.1f} %")
     ok = report("glyph hysteresis halves the noise flicker", on[0] <= off[0] / 2,
                 f"{100 * off[0]:.1f} -> {100 * on[0]:.1f} %")
+    if len(moving) < FRAMES:
+        print(f"  [skip] lag on moving video - {VIDEO[0]} not found")
+        return 0 if ok else 1
+    moving_off, moving_on = play(moving, request, 0), play(moving, request, band)
+    late = lag(moving_on, moving_off)
+    print(f"  moving ({os.path.basename(VIDEO[0])}): glyph changes {100 * flicker(moving_off)[0]:.1f} % -> "
+          f"{100 * flicker(moving_on)[0]:.1f} %, lag {100 * late:.1f} %")
     ok &= report("lag on moving video below 5 %", late < LAG_MAX, f"{100 * late:.1f} %")
     return 0 if ok else 1
 
